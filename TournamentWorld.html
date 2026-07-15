@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TournamentWorld — Tournament Ladder</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* =========================================================
+   LEDGER — design tokens
+   ========================================================= */
+:root[data-theme="dark"]{
+  --bg:#0C1116;
+  --bg-elevated:#0F151B;
+  --surface:#151B23;
+  --surface-2:#1E2731;
+  --border:#2A3542;
+  --text:#EDF1F5;
+  --muted:#8A96A3;
+  --accent:#E8B04B;
+  --accent-ink:#0C1116;
+  --qualify:#3DD68C;
+  --qualify-bg:rgba(61,214,140,0.12);
+  --eliminate:#FF6B6B;
+  --eliminate-bg:rgba(255,107,107,0.12);
+  --gold:#FFD54A;
+  --silver:#C9D1DB;
+  --shadow:0 10px 34px rgba(0,0,0,0.45);
+}
+:root[data-theme="light"]{
+  --bg:#F5F1E8;
+  --bg-elevated:#FFFFFF;
+  --surface:#FFFFFF;
+  --surface-2:#EFEAE0;
+  --border:#DDD5C4;
+  --text:#1B2430;
+  --muted:#66707C;
+  --accent:#B8863B;
+  --accent-ink:#FFFFFF;
+  --qualify:#1E9E63;
+  --qualify-bg:rgba(30,158,99,0.10);
+  --eliminate:#D6453D;
+  --eliminate-bg:rgba(214,69,61,0.08);
+  --gold:#C99A1E;
+  --silver:#7C8794;
+  --shadow:0 10px 34px rgba(0,0,0,0.08);
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Inter',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition:background .25s ease, color .25s ease;
+}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0;letter-spacing:-0.01em;}
+button{font-family:'Inter',sans-serif;cursor:pointer;}
+input,select{font-family:'Inter',sans-serif;}
+::selection{background:var(--accent);color:var(--accent-ink);}
+
+.app{max-width:1400px;margin:0 auto;padding:20px 24px 60px;}
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+.topbar{
+  display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:16px;
+  padding:18px 22px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:14px;
+  box-shadow:var(--shadow);
+}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand-mark{
+  width:46px;height:46px;border-radius:10px;
+  background:linear-gradient(155deg,var(--accent),#8a6420);
+  color:#0C1116;font-family:'JetBrains Mono',monospace;font-weight:700;
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,0.25);
+}
+.brand-text h1{font-size:22px;letter-spacing:0.04em;}
+.brand-text p{margin:2px 0 0;color:var(--muted);font-size:12.5px;max-width:420px;}
+.topbar-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+.btn{
+  border-radius:9px;border:1px solid var(--border);
+  padding:9px 14px;font-size:13.5px;font-weight:600;
+  background:var(--surface-2);color:var(--text);
+  transition:transform .12s ease, background .15s ease, border-color .15s ease;
+}
+.btn:hover{transform:translateY(-1px);border-color:var(--accent);}
+.btn:active{transform:translateY(0);}
+.btn:disabled{opacity:0.4;cursor:not-allowed;transform:none;}
+.btn-ghost{background:transparent;}
+.btn-danger-ghost{background:transparent;border-color:var(--eliminate);color:var(--eliminate);}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;}
+.btn-primary:hover{filter:brightness(1.08);}
+.btn-tool{width:100%;text-align:left;background:var(--surface-2);}
+
+/* =========================================================
+   STEPPER
+   ========================================================= */
+.stepper{
+  display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;
+  padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:14px;
+}
+.step-chip{
+  flex:1;min-width:110px;
+  padding:10px 12px;border-radius:9px;border:1px solid var(--border);
+  background:var(--surface-2);text-align:center;position:relative;
+}
+.step-chip .step-label{
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);
+  text-transform:uppercase;letter-spacing:0.08em;
+}
+.step-chip .step-name{font-weight:700;font-size:13.5px;margin-top:3px;}
+.step-chip.current{border-color:var(--accent);background:linear-gradient(180deg,var(--surface-2),var(--surface));box-shadow:0 0 0 1px var(--accent) inset;}
+.step-chip.current .step-label{color:var(--accent);}
+.step-chip.done{border-color:var(--qualify);}
+.step-chip.done .step-name::after{content:" ✓";color:var(--qualify);}
+.step-chip.pending{opacity:0.45;}
+
+/* =========================================================
+   STATS BAR
+   ========================================================= */
+.stats-bar{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:10px;margin-top:16px;
+}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:12px 14px;
+}
+.stat-card .stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;}
+.stat-card .stat-value{
+  font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:700;margin-top:4px;
+  font-variant-numeric:tabular-nums;
+}
+.stat-card.accent .stat-value{color:var(--accent);}
+.stat-card.qualify .stat-value{color:var(--qualify);}
+.stat-card.eliminate .stat-value{color:var(--eliminate);}
+
+/* =========================================================
+   LAYOUT
+   ========================================================= */
+.layout{
+  display:grid;
+  grid-template-columns:1fr 300px;
+  gap:16px;margin-top:16px;
+}
+.panel{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:18px 20px;box-shadow:var(--shadow);
+}
+.panel-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:6px;}
+.panel-head h2{font-size:16.5px;}
+.hint{color:var(--muted);font-size:12.5px;margin:6px 0 14px;}
+.round-badge{
+  font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent);
+  border:1px solid var(--accent);border-radius:20px;padding:2px 9px;margin-left:8px;
+}
+
+.entry-panel{grid-column:1;grid-row:1;}
+.champion-panel{grid-column:1;grid-row:1;}
+.sidebar{grid-column:2;grid-row:1 / span 3;display:flex;flex-direction:column;gap:16px;}
+.leaderboard-panel{grid-column:1;grid-row:2;}
+.eliminated-panel{grid-column:1;grid-row:3;}
+
+/* =========================================================
+   TABLES
+   ========================================================= */
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:13.5px;}
+thead th{
+  text-align:left;background:var(--surface-2);color:var(--muted);
+  font-size:11px;text-transform:uppercase;letter-spacing:0.05em;
+  padding:10px 12px;border-bottom:1px solid var(--border);position:sticky;top:0;
+  cursor:pointer;user-select:none;white-space:nowrap;
+}
+thead th:hover{color:var(--accent);}
+tbody td{padding:9px 12px;border-bottom:1px solid var(--border);}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:var(--surface-2);}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;}
+
+.entry-table input[type="text"],
+.entry-table input[type="number"]{
+  width:100%;background:var(--bg-elevated);border:1px solid var(--border);
+  border-radius:7px;color:var(--text);padding:7px 9px;font-size:13.5px;
+}
+.entry-table input.invalid{border-color:var(--eliminate);}
+.entry-table input:focus{outline:2px solid var(--accent);outline-offset:1px;}
+.entry-table td.carry-col{color:var(--muted);font-family:'JetBrains Mono',monospace;}
+.row-remove{
+  background:transparent;border:1px solid var(--border);color:var(--eliminate);
+  border-radius:6px;width:28px;height:28px;line-height:1;
+}
+.row-remove:hover{border-color:var(--eliminate);}
+
+.entry-controls{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;}
+.validation-msg{min-height:18px;color:var(--eliminate);font-size:12.5px;margin-top:10px;}
+.validation-msg.ok{color:var(--qualify);}
+.finish-row{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;}
+
+/* Leaderboard row status coloring */
+tr.status-qualified td:first-child{border-left:3px solid var(--qualify);}
+tr.status-eliminated{background:var(--eliminate-bg);color:var(--muted);}
+tr.status-eliminated td:first-child{border-left:3px solid var(--eliminate);}
+tr.status-champion{background:linear-gradient(90deg, rgba(255,213,74,0.16), transparent);}
+tr.status-champion td:first-child{border-left:3px solid var(--gold);}
+tr.status-runnerup td:first-child{border-left:3px solid var(--silver);}
+.pill{
+  font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 8px;border-radius:20px;
+  display:inline-block;
+}
+.pill.qualified{background:var(--qualify-bg);color:var(--qualify);}
+.pill.eliminated{background:var(--eliminate-bg);color:var(--eliminate);}
+.pill.champion{background:rgba(255,213,74,0.18);color:var(--gold);}
+.pill.runnerup{background:rgba(201,209,219,0.15);color:var(--silver);}
+.pill.active{background:var(--surface-2);color:var(--muted);}
+
+/* Cut line — the signature ledger element */
+.cutline-row td{
+  padding:0;border-bottom:none;
+}
+.cutline{
+  display:flex;align-items:center;gap:10px;
+  padding:6px 12px;margin:2px 0;
+  border-top:1px dashed var(--accent);border-bottom:1px dashed var(--accent);
+  color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:11px;
+  text-transform:uppercase;letter-spacing:0.08em;background:rgba(232,176,74,0.06);
+}
+.cutline::before,.cutline::after{content:"";flex:1;border-top:1px dashed var(--accent);}
+
+/* Carry-forward delta display */
+.delta{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);}
+.delta .arrow{color:var(--accent);margin:0 4px;}
+
+/* =========================================================
+   CHAMPION BANNER
+   ========================================================= */
+.champion-panel{
+  background:linear-gradient(135deg, rgba(255,213,74,0.12), var(--surface) 60%);
+  border-color:var(--gold);
+  text-align:center;padding:32px 20px;
+}
+.champion-panel .trophy{font-size:40px;}
+.champion-panel h2{font-size:26px;margin-top:6px;}
+.champion-panel .champ-name{color:var(--gold);font-size:30px;font-weight:700;font-family:'Space Grotesk',sans-serif;}
+.champion-panel .runnerup-name{color:var(--silver);font-weight:700;}
+.champion-panel .champ-grid{
+  display:flex;justify-content:center;gap:40px;margin-top:18px;flex-wrap:wrap;
+}
+.champ-stat{text-align:left;}
+.champ-stat .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;}
+.champ-stat .value{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;margin-top:2px;}
+
+/* =========================================================
+   SIDEBAR
+   ========================================================= */
+.sidebar h3{font-size:13px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:12px;}
+.tool-grid{display:flex;flex-direction:column;gap:8px;}
+.search-input{
+  width:100%;background:var(--bg-elevated);border:1px solid var(--border);
+  border-radius:8px;padding:9px 11px;color:var(--text);font-size:13.5px;
+}
+.sort-row{margin-top:12px;}
+.sort-row label{font-size:11.5px;color:var(--muted);display:block;margin-bottom:6px;}
+.sort-select{
+  width:100%;background:var(--bg-elevated);border:1px solid var(--border);
+  border-radius:8px;padding:8px 10px;color:var(--text);font-size:13px;
+}
+
+.empty-note{color:var(--muted);font-size:13px;text-align:center;padding:18px 0 4px;}
+
+.app-footer{
+  text-align:center;color:var(--muted);font-size:11.5px;margin-top:26px;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+@media (max-width:1100px){
+  .layout{grid-template-columns:1fr;}
+  .sidebar{grid-column:1;grid-row:auto;flex-direction:row;flex-wrap:wrap;}
+  .sidebar .panel{flex:1;min-width:220px;}
+  .entry-panel,.champion-panel,.leaderboard-panel,.eliminated-panel{grid-column:1;}
+}
+@media (max-width:640px){
+  .app{padding:14px 12px 40px;}
+  .topbar{padding:14px;}
+  .brand-text p{display:none;}
+  .step-chip{min-width:90px;}
+  .champion-panel .champ-grid{gap:20px;}
+}
+
+/* =========================================================
+   PRINT
+   ========================================================= */
+@media print{
+  body.print-leaderboard-only .topbar,
+  body.print-leaderboard-only .stepper,
+  body.print-leaderboard-only .stats-bar,
+  body.print-leaderboard-only .entry-panel,
+  body.print-leaderboard-only .sidebar,
+  body.print-leaderboard-only .eliminated-panel,
+  body.print-leaderboard-only .champion-panel,
+  body.print-leaderboard-only .app-footer{display:none !important;}
+  body.print-leaderboard-only .layout{display:block;}
+  .panel{box-shadow:none;border:1px solid #999;}
+}
+
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">TW</span>
+      <div class="brand-text">
+        <h1>TournamentWorld</h1>
+        <p>Every round the balance resets to zero for the bubble team.</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="undoBtn" class="btn btn-ghost" title="Undo last score edit">↺ Undo</button>
+      <button id="themeToggle" class="btn btn-ghost" title="Toggle theme">🌙 Dark</button>
+      <button id="resetBtn" class="btn btn-danger-ghost" title="Reset tournament">Reset</button>
+    </div>
+  </header>
+
+  <!-- ROUND STEPPER -->
+  <nav class="stepper" id="stepper" aria-label="Tournament rounds"></nav>
+
+  <!-- STATS BAR -->
+  <section class="stats-bar" id="statsBar"></section>
+
+  <main class="layout">
+
+    <!-- ENTRY PANEL -->
+    <section class="panel entry-panel" id="entryPanel">
+      <div class="panel-head">
+        <h2 id="entryTitle">Round 1 — Team Entry</h2>
+        <div class="panel-head-actions" id="entryHeadActions"></div>
+      </div>
+      <p class="hint" id="entryHint">Enter up to 50 team names and their Round 1 score. Blank rows are ignored. Duplicate names are not allowed.</p>
+      <div class="table-wrap">
+        <table class="entry-table" id="entryTable">
+          <thead>
+            <tr id="entryTableHeadRow"></tr>
+          </thead>
+          <tbody id="entryTableBody"></tbody>
+        </table>
+      </div>
+      <div class="entry-controls" id="entryControls"></div>
+      <div class="validation-msg" id="validationMsg"></div>
+      <div class="finish-row">
+        <button id="finishRoundBtn" class="btn btn-primary">Finish Round</button>
+      </div>
+    </section>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="panel export-panel">
+        <h3>Tools</h3>
+        <div class="tool-grid">
+          <button id="exportExcelBtn" class="btn btn-tool">⇩ Excel (.xlsx)</button>
+          <button id="exportPdfBtn" class="btn btn-tool">⇩ PDF</button>
+          <button id="printBtn" class="btn btn-tool">⎙ Print Leaderboard</button>
+          <button id="unlockRoundBtn" class="btn btn-tool" style="display:none;">⇤ Unlock Previous Round</button>
+        </div>
+      </div>
+      <div class="panel search-panel">
+        <h3>Search &amp; Sort</h3>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search team name…">
+        <div class="sort-row">
+          <label for="sortSelect">Sort leaderboard by</label>
+          <select id="sortSelect" class="sort-select">
+            <option value="total-desc">Total (High → Low)</option>
+            <option value="total-asc">Total (Low → High)</option>
+            <option value="name-asc">Name (A → Z)</option>
+            <option value="name-desc">Name (Z → A)</option>
+            <option value="carry-desc">Carry Forward (High → Low)</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CHAMPION BANNER -->
+    <section class="panel champion-panel" id="championPanel" style="display:none;"></section>
+
+    <!-- LEADERBOARD -->
+    <section class="panel leaderboard-panel" id="leaderboardSection">
+      <div class="panel-head">
+        <h2>Leaderboard <span id="leaderboardRoundLabel" class="round-badge"></span></h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger-table" id="leaderboardTable">
+          <thead>
+            <tr>
+              <th data-sort="rank">Rank</th>
+              <th data-sort="name">Team</th>
+              <th data-sort="carry">Carry Fwd</th>
+              <th data-sort="score">Round Score</th>
+              <th data-sort="total">Total</th>
+              <th data-sort="status">Status</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ELIMINATED -->
+    <section class="panel eliminated-panel">
+      <div class="panel-head">
+        <h2>Eliminated Teams <span class="round-badge" id="eliminatedCount"></span></h2>
+      </div>
+      <div class="table-wrap">
+        <table class="ledger-table eliminated-table" id="eliminatedTable">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Eliminated In</th>
+              <th>Final Total</th>
+            </tr>
+          </thead>
+          <tbody id="eliminatedBody"></tbody>
+        </table>
+      </div>
+      <p class="empty-note" id="eliminatedEmpty">No teams eliminated yet.</p>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <span>TournamentWorld — offline tournament ladder. Data is saved automatically in this browser.</span>
+  </footer>
+</div>
+
+<template id="rowTemplate"></template>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+'use strict';
+
+/* =========================================================
+   CONFIG
+   ========================================================= */
+const ROUNDS = [
+  { key: 'round1',       label: 'Round 1',       short: 'R1', qualifyCount: 35, maxTeams: 50 },
+  { key: 'round2',       label: 'Round 2',       short: 'R2', qualifyCount: 25 },
+  { key: 'round3',       label: 'Round 3',       short: 'R3', qualifyCount: 15 },
+  { key: 'round4',       label: 'Round 4',       short: 'R4', qualifyCount: 8  },
+  { key: 'quarterfinal', label: 'Quarter Final', short: 'QF', qualifyCount: 4  },
+  { key: 'semifinal',    label: 'Semi Final',    short: 'SF', qualifyCount: 2  },
+  { key: 'final',        label: 'Final',         short: 'F',  qualifyCount: 0  }
+];
+const STORAGE_KEY = 'tournamentWorldState_v1';
+const THEME_KEY = 'tournamentWorldTheme_v1';
+const MAX_HISTORY = 40;
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let state = null;
+let historyStack = [];
+
+function freshState() {
+  return {
+    currentRoundIndex: 0,
+    tournamentComplete: false,
+    teams: [],              // active roster: {id,name,carryForward,score,total}
+    eliminated: [],         // {id,name,round,total}
+    roundResults: {},       // roundKey -> stats snapshot
+    champion: null,
+    runnerUp: null
+  };
+}
+
+function uid() {
+  return 'T' + Math.random().toString(36).slice(2, 9);
+}
+
+/* =========================================================
+   PERSISTENCE
+   ========================================================= */
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage full/unavailable */ }
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* ignore corrupt data */ }
+  return null;
+}
+function snapshot() {
+  historyStack.push(JSON.stringify(state));
+  if (historyStack.length > MAX_HISTORY) historyStack.shift();
+}
+function undo() {
+  if (!historyStack.length) {
+    flashValidation('Nothing to undo.', false);
+    return;
+  }
+  state = JSON.parse(historyStack.pop());
+  save();
+  renderAll();
+  flashValidation('Last change undone.', true);
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+function init() {
+  state = load() || freshState();
+  const theme = localStorage.getItem(THEME_KEY) || 'dark';
+  document.documentElement.setAttribute('data-theme', theme);
+  updateThemeBtn(theme);
+
+  if (state.teams.length === 0 && state.currentRoundIndex === 0 && !state.tournamentComplete) {
+    seedEmptyRows(10);
+  }
+
+  bindEvents();
+  renderAll();
+}
+
+function seedEmptyRows(n) {
+  for (let i = 0; i < n; i++) {
+    state.teams.push({ id: uid(), name: '', carryForward: 0, score: '', total: null });
+  }
+}
+
+/* =========================================================
+   EVENTS
+   ========================================================= */
+function bindEvents() {
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('resetBtn').addEventListener('click', resetTournament);
+  document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+  document.getElementById('finishRoundBtn').addEventListener('click', finishRound);
+  document.getElementById('unlockRoundBtn').addEventListener('click', unlockPreviousRound);
+  document.getElementById('exportExcelBtn').addEventListener('click', exportExcel);
+  document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
+  document.getElementById('printBtn').addEventListener('click', printLeaderboard);
+  document.getElementById('searchInput').addEventListener('input', () => renderLeaderboard());
+  document.getElementById('sortSelect').addEventListener('change', () => renderLeaderboard());
+  document.getElementById('leaderboardTable').querySelector('thead').addEventListener('click', onHeaderSortClick);
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem(THEME_KEY, next);
+  updateThemeBtn(next);
+}
+function updateThemeBtn(theme) {
+  document.getElementById('themeToggle').textContent = theme === 'dark' ? '🌙 Dark' : '☀️ Light';
+}
+
+function resetTournament() {
+  if (!confirm('This will permanently erase all tournament data on this device. Continue?')) return;
+  state = freshState();
+  seedEmptyRows(10);
+  historyStack = [];
+  save();
+  renderAll();
+}
+
+/* =========================================================
+   ROUND ENGINE
+   ========================================================= */
+function currentRound() { return ROUNDS[state.currentRoundIndex]; }
+function isRound1() { return state.currentRoundIndex === 0; }
+function isLastRound() { return state.currentRoundIndex === ROUNDS.length - 1; }
+
+function parseScore(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+function normalizeName(n) { return n.trim().toLowerCase(); }
+
+function validateEntry() {
+  const round = currentRound();
+  const errors = [];
+  const activeTeams = isRound1() ? state.teams : state.teams;
+
+  if (isRound1()) {
+    const seen = new Map();
+    let namedCount = 0;
+    activeTeams.forEach((t, idx) => {
+      const trimmed = t.name.trim();
+      if (!trimmed) return;
+      namedCount++;
+      const key = normalizeName(trimmed);
+      if (seen.has(key)) errors.push(`Duplicate team name: "${trimmed}"`);
+      seen.set(key, idx);
+    });
+    if (namedCount === 0) errors.push('Enter at least one team name.');
+    if (namedCount > round.maxTeams) errors.push(`Maximum ${round.maxTeams} teams allowed.`);
+    activeTeams.forEach(t => {
+      if (!t.name.trim()) return;
+      if (parseScore(t.score) === null) errors.push(`Missing/invalid score for "${t.name.trim()}"`);
+    });
+  } else {
+    activeTeams.forEach(t => {
+      if (parseScore(t.score) === null) errors.push(`Missing/invalid score for "${t.name}"`);
+    });
+    if (activeTeams.length === 0) errors.push('No active teams remain.');
+  }
+  return errors;
+}
+
+function finishRound() {
+  const errors = validateEntry();
+  if (errors.length) {
+    flashValidation(errors.slice(0, 4).join('  •  ') + (errors.length > 4 ? `  •  +${errors.length - 4} more` : ''), false);
+    return;
+  }
+  snapshot();
+
+  const round = currentRound();
+  // Build the list of scored teams (round1 drops truly blank rows permanently)
+  let scored;
+  if (isRound1()) {
+    scored = state.teams
+      .filter(t => t.name.trim() !== '')
+      .map(t => ({ id: t.id, name: t.name.trim(), carryForward: 0, score: parseScore(t.score) }));
+  } else {
+    scored = state.teams.map(t => ({ id: t.id, name: t.name, carryForward: t.carryForward, score: parseScore(t.score) }));
+  }
+
+  scored.forEach(t => { t.total = t.carryForward + t.score; });
+  scored.sort((a, b) => b.total - a.total);
+
+  const stats = computeStats(scored);
+
+  if (isLastRound()) {
+    // FINAL: champion + runner-up, no further carry-forward
+    const champion = scored[0];
+    const runnerUp = scored[1] || null;
+    state.champion = champion ? { name: champion.name, total: champion.total } : null;
+    state.runnerUp = runnerUp ? { name: runnerUp.name, total: runnerUp.total } : null;
+    state.roundResults[round.key] = {
+      label: round.label,
+      standings: scored,
+      stats,
+      cutoff: null
+    };
+    state.teams = scored.map(t => ({
+      id: t.id, name: t.name, carryForward: t.carryForward, score: t.score, total: t.total
+    }));
+    state.tournamentComplete = true;
+  } else {
+    const qCount = Math.min(round.qualifyCount, scored.length);
+    const qualifiers = scored.slice(0, qCount);
+    const eliminatedNow = scored.slice(qCount);
+    const lastQualifiedTotal = qualifiers.length ? qualifiers[qualifiers.length - 1].total : 0;
+
+    qualifiers.forEach(t => { t.newCarryForward = t.total - lastQualifiedTotal; });
+
+    eliminatedNow.forEach(t => {
+      state.eliminated.push({ id: t.id, name: t.name, round: round.label, total: round1Round(t.total) });
+    });
+
+    state.roundResults[round.key] = {
+      label: round.label,
+      standings: scored,
+      stats,
+      cutoff: lastQualifiedTotal
+    };
+
+    state.teams = qualifiers.map(t => ({
+      id: t.id, name: t.name, carryForward: round1Round(t.newCarryForward), score: '', total: null
+    }));
+
+    state.currentRoundIndex++;
+  }
+
+  save();
+  renderAll();
+  flashValidation(`${round.label} complete.`, true);
+}
+
+function round1Round(n) {
+  // keep two-decimal precision to avoid float drift, but preserve integers cleanly
+  return Math.round(n * 100) / 100;
+}
+
+function unlockPreviousRound() {
+  if (state.currentRoundIndex === 0 && !state.tournamentComplete) {
+    flashValidation('No completed round to unlock.', false);
+    return;
+  }
+  if (!confirm('This reopens the previous round for editing and clears any progress made in the round after it. Continue?')) return;
+  snapshot();
+
+  const wasComplete = state.tournamentComplete;
+  const targetIndex = wasComplete ? ROUNDS.length - 1 : state.currentRoundIndex - 1;
+  const targetRound = ROUNDS[targetIndex];
+  const result = state.roundResults[targetRound.key];
+  if (!result) { flashValidation('Nothing to unlock.', false); return; }
+
+  // Restore the full roster (qualifiers + eliminated-in-that-round) with their pre-round inputs
+  const restoredTeams = result.standings.map(t => ({
+    id: t.id,
+    name: t.name,
+    carryForward: t.carryForward,
+    score: t.score,
+    total: null
+  }));
+
+  // Remove eliminated entries that were created by this round
+  state.eliminated = state.eliminated.filter(e => e.round !== targetRound.label);
+
+  state.teams = restoredTeams;
+  delete state.roundResults[targetRound.key];
+  state.currentRoundIndex = targetIndex;
+  state.tournamentComplete = false;
+  state.champion = null;
+  state.runnerUp = null;
+
+  save();
+  renderAll();
+  flashValidation(`${targetRound.label} unlocked for editing.`, true);
+}
+
+function computeStats(scoredTeams) {
+  const totals = scoredTeams.map(t => t.total);
+  const highest = Math.max(...totals);
+  const lowest = Math.min(...totals);
+  const avg = totals.reduce((a, b) => a + b, 0) / totals.length;
+  const leader = scoredTeams[0];
+  return {
+    highest, lowest, average: round1Round(avg),
+    leaderName: leader ? leader.name : '—',
+    count: scoredTeams.length
+  };
+}
+
+/* =========================================================
+   VALIDATION FLASH
+   ========================================================= */
+let flashTimer = null;
+function flashValidation(msg, ok) {
+  const el = document.getElementById('validationMsg');
+  el.textContent = msg;
+  el.classList.toggle('ok', !!ok);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.textContent = ''; }, 5000);
+}
+
+/* =========================================================
+   RENDER — ORCHESTRATOR
+   ========================================================= */
+function renderAll() {
+  renderStepper();
+  renderStats();
+  renderEntry();
+  renderLeaderboard();
+  renderEliminated();
+  renderChampion();
+}
+
+/* ---- Stepper ---- */
+function renderStepper() {
+  const el = document.getElementById('stepper');
+  el.innerHTML = ROUNDS.map((r, idx) => {
+    let cls = 'pending';
+    if (idx < state.currentRoundIndex || (idx === state.currentRoundIndex && state.tournamentComplete)) cls = 'done';
+    else if (idx === state.currentRoundIndex) cls = 'current';
+    return `<div class="step-chip ${cls}">
+      <div class="step-label">${r.short}</div>
+      <div class="step-name">${r.label}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---- Stats bar ---- */
+function renderStats() {
+  const el = document.getElementById('statsBar');
+  const lastKey = getLastCompletedRoundKey();
+  if (!lastKey) { el.innerHTML = ''; return; }
+  const res = state.roundResults[lastKey];
+  const s = res.stats;
+  const eliminatedTotal = state.eliminated.length;
+
+  let remaining, largestLead, smallestLead;
+  if (state.tournamentComplete) {
+    remaining = 0;
+    largestLead = (state.champion && state.runnerUp) ? round1Round(state.champion.total - state.runnerUp.total) : (state.champion ? state.champion.total : 0);
+    smallestLead = '—';
+  } else {
+    remaining = state.teams.length;
+    const carries = state.teams.map(t => t.carryForward);
+    largestLead = carries.length ? carries[0] : 0;
+    const positiveCarries = carries.filter(c => c > 0);
+    smallestLead = positiveCarries.length ? Math.min(...positiveCarries) : '—';
+  }
+
+  const cards = [
+    ['Round', res.label, ''],
+    ['Highest Score', s.highest, 'accent'],
+    ['Lowest Score', s.lowest, ''],
+    ['Average Score', s.average, ''],
+    ['Leader', s.leaderName, 'accent'],
+    ['Qualification Cutoff', res.cutoff === null ? '—' : res.cutoff, 'qualify'],
+    ['Largest Lead', largestLead, 'qualify'],
+    ['Smallest Lead', smallestLead, ''],
+    ['Teams Remaining', remaining, 'qualify'],
+    ['Teams Eliminated', eliminatedTotal, 'eliminate']
+  ];
+
+  el.innerHTML = cards.map(([label, value, tone]) => `
+    <div class="stat-card ${tone}">
+      <div class="stat-label">${label}</div>
+      <div class="stat-value">${value}</div>
+    </div>
+  `).join('');
+}
+
+function getLastCompletedRoundKey() {
+  for (let i = ROUNDS.length - 1; i >= 0; i--) {
+    if (state.roundResults[ROUNDS[i].key]) return ROUNDS[i].key;
+  }
+  return null;
+}
+
+/* ---- Entry panel ---- */
+function renderEntry() {
+  const entryPanel = document.getElementById('entryPanel');
+  const finishBtn = document.getElementById('finishRoundBtn');
+  const unlockBtn = document.getElementById('unlockRoundBtn');
+  const title = document.getElementById('entryTitle');
+  const hint = document.getElementById('entryHint');
+  const headRow = document.getElementById('entryTableHeadRow');
+  const body = document.getElementById('entryTableBody');
+  const controls = document.getElementById('entryControls');
+  const headActions = document.getElementById('entryHeadActions');
+
+  if (state.tournamentComplete) {
+    entryPanel.style.display = 'none';
+    unlockBtn.style.display = 'inline-block';
+    document.getElementById('championPanel').style.display = 'block';
+    return;
+  }
+  entryPanel.style.display = 'block';
+
+  const round = currentRound();
+  const r1 = isRound1();
+
+  title.textContent = `${round.label} — ${r1 ? 'Team Entry' : 'Score Entry'}`;
+  hint.textContent = r1
+    ? `Enter up to ${round.maxTeams} team names and their Round 1 score. Blank rows are ignored. Duplicate names are not allowed.`
+    : `Carry-forward balances are shown for each qualified team. Enter only this round's new score — the total is calculated automatically.`;
+
+  unlockBtn.style.display = (state.currentRoundIndex > 0) ? 'inline-block' : 'none';
+  headActions.innerHTML = '';
+
+  headRow.innerHTML = r1
+    ? `<th style="width:46px;">#</th><th>Team Name</th><th style="width:160px;">Round 1 Score</th><th style="width:40px;"></th>`
+    : `<th style="width:46px;">#</th><th>Team</th><th style="width:140px;">Carry Fwd</th><th style="width:160px;">${round.label} Score</th><th style="width:120px;">Total</th>`;
+
+  body.innerHTML = state.teams.map((t, i) => {
+    if (r1) {
+      return `<tr>
+        <td class="mono">${i + 1}</td>
+        <td><input type="text" maxlength="60" data-id="${t.id}" data-field="name" value="${escapeAttr(t.name)}" placeholder="Team name…"></td>
+        <td><input type="number" step="any" data-id="${t.id}" data-field="score" value="${escapeAttr(t.score)}" placeholder="0"></td>
+        <td><button class="row-remove" data-remove="${t.id}" title="Remove row">✕</button></td>
+      </tr>`;
+    } else {
+      const live = parseScore(t.score);
+      const total = live === null ? '—' : round1Round(t.carryForward + live);
+      return `<tr>
+        <td class="mono">${i + 1}</td>
+        <td>${escapeHtml(t.name)}</td>
+        <td class="mono carry-col">${t.carryForward}</td>
+        <td><input type="number" step="any" data-id="${t.id}" data-field="score" value="${escapeAttr(t.score)}" placeholder="0"></td>
+        <td class="mono">${total}</td>
+      </tr>`;
+    }
+  }).join('');
+
+  controls.innerHTML = r1
+    ? `<button class="btn btn-ghost" id="addRowBtn">+ Add Row</button>
+       <button class="btn btn-ghost" id="addTenBtn">+10 Rows</button>
+       <span class="hint" style="margin:auto 0 auto 4px;">${state.teams.length}/${round.maxTeams} rows</span>`
+    : '';
+
+  // bind inputs
+  body.querySelectorAll('input[data-field]').forEach(inp => {
+    inp.addEventListener('change', onEntryFieldChange);
+    if (!r1) inp.addEventListener('input', () => renderEntryTotalsOnly());
+  });
+  body.querySelectorAll('button[data-remove]').forEach(btn => {
+    btn.addEventListener('click', () => removeRow(btn.getAttribute('data-remove')));
+  });
+  if (r1) {
+    const addBtn = document.getElementById('addRowBtn');
+    const addTenBtn = document.getElementById('addTenBtn');
+    if (addBtn) addBtn.addEventListener('click', () => addRows(1));
+    if (addTenBtn) addTenBtn.addEventListener('click', () => addRows(10));
+  }
+
+  finishBtn.disabled = false;
+}
+
+function renderEntryTotalsOnly() {
+  // lightweight live total refresh without full re-render (keeps focus in inputs)
+  const body = document.getElementById('entryTableBody');
+  const rows = body.querySelectorAll('tr');
+  rows.forEach((row, i) => {
+    const t = state.teams[i];
+    if (!t) return;
+    const totalCell = row.children[4];
+    if (!totalCell) return;
+    const scoreInput = row.querySelector('input[data-field="score"]');
+    const live = parseScore(scoreInput ? scoreInput.value : t.score);
+    totalCell.textContent = live === null ? '—' : round1Round(t.carryForward + live);
+  });
+}
+
+function onEntryFieldChange(e) {
+  const id = e.target.getAttribute('data-id');
+  const field = e.target.getAttribute('data-field');
+  const t = state.teams.find(x => x.id === id);
+  if (!t) return;
+  snapshot();
+  if (field === 'name') {
+    t.name = e.target.value;
+    if (isRound1()) validateDuplicatesLive();
+  } else if (field === 'score') {
+    t.score = e.target.value;
+  }
+  save();
+  renderStats();
+  renderLeaderboard();
+}
+
+function validateDuplicatesLive() {
+  const body = document.getElementById('entryTableBody');
+  const seen = new Map();
+  state.teams.forEach(t => {
+    const trimmed = t.name.trim();
+    if (!trimmed) return;
+    const key = normalizeName(trimmed);
+    seen.set(key, (seen.get(key) || 0) + 1);
+  });
+  body.querySelectorAll('input[data-field="name"]').forEach(inp => {
+    const t = state.teams.find(x => x.id === inp.getAttribute('data-id'));
+    const trimmed = t.name.trim();
+    const dup = trimmed && seen.get(normalizeName(trimmed)) > 1;
+    inp.classList.toggle('invalid', !!dup);
+  });
+}
+
+function addRows(n) {
+  const round = currentRound();
+  const room = round.maxTeams - state.teams.length;
+  const toAdd = Math.max(0, Math.min(n, room));
+  if (toAdd === 0) { flashValidation(`Maximum ${round.maxTeams} teams reached.`, false); return; }
+  snapshot();
+  for (let i = 0; i < toAdd; i++) state.teams.push({ id: uid(), name: '', carryForward: 0, score: '', total: null });
+  save();
+  renderEntry();
+}
+function removeRow(id) {
+  snapshot();
+  state.teams = state.teams.filter(t => t.id !== id);
+  save();
+  renderEntry();
+}
+
+/* ---- Leaderboard ---- */
+let sortState = { key: 'total', dir: 'desc' };
+
+function onHeaderSortClick(e) {
+  const th = e.target.closest('th[data-sort]');
+  if (!th) return;
+  const key = th.getAttribute('data-sort');
+  if (sortState.key === key) sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+  else { sortState.key = key; sortState.dir = 'asc'; }
+  renderLeaderboard();
+}
+
+function renderLeaderboard() {
+  const label = document.getElementById('leaderboardRoundLabel');
+  const body = document.getElementById('leaderboardBody');
+  const search = document.getElementById('searchInput').value.trim().toLowerCase();
+  const sortSelectVal = document.getElementById('sortSelect').value;
+
+  let rows;
+  let cutoff = null;
+
+  if (state.tournamentComplete) {
+    label.textContent = 'Final Result';
+    rows = state.teams.map((t, i) => ({
+      rank: i + 1, name: t.name, carry: t.carryForward, score: t.score, total: t.total,
+      status: i === 0 ? 'champion' : (i === 1 ? 'runnerup' : 'qualified')
+    }));
+  } else {
+    const round = currentRound();
+    label.textContent = round.label + ' (live)';
+    const withTotals = state.teams.map(t => {
+      const sc = parseScore(t.score);
+      return { name: t.name, carry: t.carryForward, score: t.score === '' ? null : t.score, total: sc === null ? null : round1Round(t.carryForward + sc) };
+    });
+    withTotals.sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity));
+    rows = withTotals.map((t, i) => ({ ...t, rank: i + 1, status: 'active' }));
+    const lastResultKey = getLastCompletedRoundKey();
+    if (lastResultKey) cutoff = state.roundResults[lastResultKey].cutoff;
+  }
+
+  // apply sort select (overrides default) unless user explicitly clicked a header this render
+  rows = applySort(rows, sortSelectVal);
+
+  if (search) rows = rows.filter(r => r.name.toLowerCase().includes(search));
+
+  if (rows.length === 0) {
+    body.innerHTML = `<tr><td colspan="6" class="empty-note">No teams match your search.</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = rows.map(r => {
+    const statusClass = 'status-' + r.status;
+    const pill = statusPill(r.status);
+    return `<tr class="${statusClass}">
+      <td class="mono">${r.rank}</td>
+      <td>${escapeHtml(r.name)}</td>
+      <td class="mono">${r.carry}</td>
+      <td class="mono">${r.score === null || r.score === '' ? '—' : r.score}</td>
+      <td class="mono">${r.total === null ? '—' : r.total}</td>
+      <td>${pill}</td>
+    </tr>`;
+  }).join('');
+}
+
+function applySort(rows, sortVal) {
+  const [key, dir] = sortVal.split('-');
+  const mult = dir === 'asc' ? 1 : -1;
+  const copy = [...rows];
+  copy.sort((a, b) => {
+    let av, bv;
+    if (key === 'total') { av = a.total ?? -Infinity; bv = b.total ?? -Infinity; }
+    else if (key === 'carry') { av = a.carry; bv = b.carry; }
+    else if (key === 'name') { av = a.name.toLowerCase(); bv = b.name.toLowerCase(); }
+    else { av = a.total ?? -Infinity; bv = b.total ?? -Infinity; }
+    if (av < bv) return -1 * mult;
+    if (av > bv) return 1 * mult;
+    return 0;
+  });
+  return copy.map((r, i) => ({ ...r, rank: i + 1 }));
+}
+
+function statusPill(status) {
+  const map = {
+    active: '<span class="pill active">In Progress</span>',
+    qualified: '<span class="pill qualified">Qualified</span>',
+    eliminated: '<span class="pill eliminated">Eliminated</span>',
+    champion: '<span class="pill champion">🏆 Champion</span>',
+    runnerup: '<span class="pill runnerup">🥈 Runner-up</span>'
+  };
+  return map[status] || '';
+}
+
+/* ---- Eliminated ---- */
+function renderEliminated() {
+  const body = document.getElementById('eliminatedBody');
+  const empty = document.getElementById('eliminatedEmpty');
+  const countEl = document.getElementById('eliminatedCount');
+  countEl.textContent = state.eliminated.length;
+
+  if (state.eliminated.length === 0) {
+    body.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  const sorted = [...state.eliminated].sort((a, b) => b.total - a.total);
+  body.innerHTML = sorted.map(t => `
+    <tr class="status-eliminated">
+      <td>${escapeHtml(t.name)}</td>
+      <td>${t.round}</td>
+      <td class="mono">${t.total}</td>
+    </tr>
+  `).join('');
+}
+
+/* ---- Champion banner ---- */
+function renderChampion() {
+  const panel = document.getElementById('championPanel');
+  if (!state.tournamentComplete || !state.champion) { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const margin = state.runnerUp ? round1Round(state.champion.total - state.runnerUp.total) : state.champion.total;
+  panel.innerHTML = `
+    <div class="trophy">🏆</div>
+    <h2>Tournament Champion</h2>
+    <div class="champ-name">${escapeHtml(state.champion.name)}</div>
+    <div class="champ-grid">
+      <div class="champ-stat"><div class="label">Champion Score</div><div class="value">${state.champion.total}</div></div>
+      <div class="champ-stat"><div class="label">Runner-up</div><div class="value runnerup-name">${state.runnerUp ? escapeHtml(state.runnerUp.name) : '—'}</div></div>
+      <div class="champ-stat"><div class="label">Runner-up Score</div><div class="value">${state.runnerUp ? state.runnerUp.total : '—'}</div></div>
+      <div class="champ-stat"><div class="label">Winning Margin</div><div class="value">${margin}</div></div>
+    </div>
+  `;
+}
+
+/* =========================================================
+   EXPORTS
+   ========================================================= */
+function buildExportRows() {
+  if (state.tournamentComplete) {
+    return state.teams.map((t, i) => ({
+      Rank: i + 1, Team: t.name, 'Carry Forward': t.carryForward, 'Round Score': t.score, Total: t.total,
+      Status: i === 0 ? 'Champion' : (i === 1 ? 'Runner-up' : 'Qualified')
+    }));
+  }
+  const round = currentRound();
+  const withTotals = state.teams.map(t => {
+    const sc = parseScore(t.score);
+    return { name: t.name, carry: t.carryForward, score: t.score, total: sc === null ? null : round1Round(t.carryForward + sc) };
+  }).sort((a, b) => (b.total ?? -Infinity) - (a.total ?? -Infinity));
+  return withTotals.map((t, i) => ({
+    Rank: i + 1, Team: t.name, 'Carry Forward': t.carry, 'Round Score': t.score === '' ? '' : t.score,
+    Total: t.total === null ? '' : t.total, Status: `${round.label} — In Progress`
+  }));
+}
+
+function exportExcel() {
+  if (typeof XLSX === 'undefined') { flashValidation('Excel export library failed to load (check your internet connection).', false); return; }
+  const wb = XLSX.utils.book_new();
+
+  const currentRows = buildExportRows();
+  const wsCurrent = XLSX.utils.json_to_sheet(currentRows);
+  XLSX.utils.book_append_sheet(wb, wsCurrent, 'Current Standings');
+
+  ROUNDS.forEach(r => {
+    const res = state.roundResults[r.key];
+    if (!res) return;
+    const rows = res.standings.map((t, i) => ({
+      Rank: i + 1, Team: t.name, 'Carry Forward': t.carryForward, 'Round Score': t.score, Total: t.total,
+      Status: res.cutoff === null ? (i === 0 ? 'Champion' : i === 1 ? 'Runner-up' : '') : (t.total >= res.cutoff ? 'Qualified' : 'Eliminated')
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, r.label.slice(0, 31));
+  });
+
+  const elimRows = state.eliminated.map(t => ({ Team: t.name, 'Eliminated In': t.round, 'Final Total': t.total }));
+  if (elimRows.length) {
+    const wsElim = XLSX.utils.json_to_sheet(elimRows);
+    XLSX.utils.book_append_sheet(wb, wsElim, 'Eliminated');
+  }
+
+  XLSX.writeFile(wb, 'tournamentworld-tournament.xlsx');
+}
+
+function exportPdf() {
+  if (typeof window.jspdf === 'undefined') { flashValidation('PDF export library failed to load (check your internet connection).', false); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const rows = buildExportRows();
+  const title = state.tournamentComplete ? 'TournamentWorld — Final Result' : `TournamentWorld — ${currentRound().label} Standings`;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text(title, 14, 18);
+
+  doc.autoTable({
+    startY: 24,
+    head: [['Rank', 'Team', 'Carry Forward', 'Round Score', 'Total', 'Status']],
+    body: rows.map(r => [r.Rank, r.Team, r['Carry Forward'], r['Round Score'], r.Total, r.Status]),
+    styles: { fontSize: 9 },
+    headStyles: { fillColor: [232, 176, 74], textColor: [12, 17, 22] }
+  });
+
+  if (state.tournamentComplete && state.champion) {
+    const y = doc.lastAutoTable.finalY + 12;
+    doc.setFontSize(12);
+    doc.text(`Champion: ${state.champion.name} (${state.champion.total})`, 14, y);
+    if (state.runnerUp) doc.text(`Runner-up: ${state.runnerUp.name} (${state.runnerUp.total})`, 14, y + 7);
+  }
+
+  doc.save('tournamentworld-tournament.pdf');
+}
+
+function printLeaderboard() {
+  document.body.classList.add('print-leaderboard-only');
+  window.print();
+  setTimeout(() => document.body.classList.remove('print-leaderboard-only'), 500);
+}
+
+/* =========================================================
+   UTIL
+   ========================================================= */
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function escapeAttr(str) { return escapeHtml(str); }
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+document.addEventListener('DOMContentLoaded', init);
+
+</script>
+</body>
+</html>
